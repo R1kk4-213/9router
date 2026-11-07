@@ -152,13 +152,16 @@ export class DefaultExecutor extends BaseExecutor {
       if (this.config.quirks?.dropClientMetadata) {
         delete transformed.client_metadata;
       }
-      stripUnsupportedParams(this.provider, model, transformed);
     }
 
     // Fingerprint work must happen on the final business body: token savers,
     // schema fallbacks and reasoning injection can all reshape it.
+    // Inject reasoning placeholders first, then strip fields strict providers
+    // (Mistral/Groq/Cerebras) reject, so a model-name injection rule cannot
+    // re-add what the provider strip rule removed (PR #5510).
+    const injected = injectReasoningContent({ provider: this.provider, model, body: transformed });
     return finalizeClaudeRequest(
-      injectReasoningContent({ provider: this.provider, model, body: transformed }),
+      stripUnsupportedParams(this.provider, model, injected),
       this.provider,
       this.config.format,
       credentials
